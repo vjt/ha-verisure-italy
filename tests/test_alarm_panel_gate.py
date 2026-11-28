@@ -641,7 +641,7 @@ class TestForceArmAudit:
                 perimeter=PerimeterMode.OFF,
             ),
             proto_code=ProtoCode.DISARMED,
-            timestamp="2026-01-01T00:00:00",
+            timestamp=_dt.datetime(2026, 1, 1, tzinfo=_dt.UTC),
             exceptions=[],
         )
         return entity, coordinator, ctx

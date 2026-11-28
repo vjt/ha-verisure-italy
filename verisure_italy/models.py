@@ -9,7 +9,7 @@ guarantee correctness.
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from .exceptions import UnexpectedStateError
 
@@ -309,7 +309,10 @@ class GeneralStatus(BaseModel):
     """Result of xSStatus — passive status query that doesn't ping the panel."""
 
     status: str
-    timestamp_update: str = Field(alias="timestampUpdate")
+    # When the cloud recorded this state, epoch milliseconds on the wire
+    # ("1792264029172"); see docs/findings/phantom-disarm.md. A value
+    # without a timezone is rejected: it could not be compared with one.
+    timestamp_update: AwareDatetime = Field(alias="timestampUpdate")
     exceptions: list[StatusException] | None = None
 
 
