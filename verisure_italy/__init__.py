@@ -1,6 +1,6 @@
 """Verisure Italy API client."""
 
-__version__ = "0.12.5"
+__version__ = "0.13.0"
 
 from .client import VerisureClient, generate_device_id, generate_uuid
 from .diagnostics import run_probe

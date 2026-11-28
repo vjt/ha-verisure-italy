@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.13.0 — 2026-11-28 (panel unresponsive sensor)
+
+### Features
+
+- **Panel unresponsive sensor**: new `binary_sensor` (device class
+  `problem`) that turns on when the central unit stops answering the
+  cloud. It is fed only by the answers to the arm/disarm commands the
+  integration already sends: an `alarm-manager.error_no_response_to_request`
+  refusal, a status-poll timeout, or a "success" whose `protomResponse`
+  is not the requested state. It turns off when a later command is
+  answered with its target state, or when xSStatus records something
+  newer than the problem. No new API calls, and never `xSCheckAlarm`,
+  which writes an entry in the Verisure app timeline. Attributes:
+  `reason`, `since`, `operation`, `expected`, `got`. Survives restarts.
+  See `docs/findings/panel-unresponsive.md`.
+- **Proto in the log**: successful arm, disarm and force-arm now log the
+  panel's answer at INFO (`Disarmed successfully (proto=D)`).
+
+### Changes
+
+- `GeneralStatus.timestamp_update` is now a timezone-aware `datetime`
+  (epoch milliseconds on the wire) instead of a string.
+- `OperationFailedError` carries the API `msg` as `response_msg`, with a
+  `no_response` property.
+
 ## 0.12.5 — 2026-11-17 (reauth translations)
 
 ### Fixes
