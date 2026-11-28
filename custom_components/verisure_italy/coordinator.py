@@ -24,8 +24,10 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 
 from verisure_italy import (
     AlarmState,
+    ArmResult,
     AuthenticationError,
     CameraDevice,
+    DisarmResult,
     GeneralStatus,
     Installation,
     ProtoCode,
@@ -301,14 +303,15 @@ class VerisureCoordinator(DataUpdateCoordinator[VerisureStatusData]):
         target: AlarmState,
         force_arming_remote_id: str | None = None,
         suid: str | None = None,
-    ) -> None:
+    ) -> ArmResult:
         """Arm the alarm with one retry on session expiry.
 
-        Raises ArmingExceptionError, OperationFailedError,
-        OperationTimeoutError, or VerisureError through to the caller.
+        Returns the panel's answer. Raises ArmingExceptionError,
+        OperationFailedError, OperationTimeoutError, or VerisureError
+        through to the caller.
         """
         try:
-            await self.client.arm(
+            return await self.client.arm(
                 self.installation,
                 target,
                 force_arming_remote_id=force_arming_remote_id,
@@ -317,25 +320,25 @@ class VerisureCoordinator(DataUpdateCoordinator[VerisureStatusData]):
         except SessionExpiredError:
             _LOGGER.info("Session expired during arm — re-authenticating")
             await self.client.login()
-            await self.client.arm(
+            return await self.client.arm(
                 self.installation,
                 target,
                 force_arming_remote_id=force_arming_remote_id,
                 suid=suid,
             )
 
-    async def async_disarm(self) -> None:
+    async def async_disarm(self) -> DisarmResult:
         """Disarm the alarm with one retry on session expiry.
 
-        Raises OperationFailedError, OperationTimeoutError,
-        or VerisureError through to the caller.
+        Returns the panel's answer. Raises OperationFailedError,
+        OperationTimeoutError, or VerisureError through to the caller.
         """
         try:
-            await self.client.disarm(self.installation)
+            return await self.client.disarm(self.installation)
         except SessionExpiredError:
             _LOGGER.info("Session expired during disarm — re-authenticating")
             await self.client.login()
-            await self.client.disarm(self.installation)
+            return await self.client.disarm(self.installation)
 
     async def _async_update_data(self) -> VerisureStatusData:
         """Poll xSStatus for current alarm state."""

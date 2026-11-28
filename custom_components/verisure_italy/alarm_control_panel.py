@@ -369,7 +369,7 @@ class VerisureAlarmPanel(  # type: ignore[reportIncompatibleVariableOverride]
             self.async_write_ha_state()
 
             try:
-                await self.coordinator.async_arm(target)
+                result = await self.coordinator.async_arm(target)
             except SameStateError:
                 # Benign no-op: panel already in target state (race the
                 # entity's `_attr_alarm_state` check lost against a poll
@@ -435,7 +435,7 @@ class VerisureAlarmPanel(  # type: ignore[reportIncompatibleVariableOverride]
                 self.async_write_ha_state()
                 return
             else:
-                _LOGGER.info("Armed %s successfully", mode)
+                _LOGGER.info("Armed %s successfully (proto=%s)", mode, result.protom_response)
                 self._expire_force_context()
 
         # Fall-through: reached only on success OR OperationTimeoutError.
@@ -462,7 +462,7 @@ class VerisureAlarmPanel(  # type: ignore[reportIncompatibleVariableOverride]
             self.async_write_ha_state()
 
             try:
-                await self.coordinator.async_disarm()
+                result = await self.coordinator.async_disarm()
             except SameStateError:
                 _LOGGER.info("Disarm is a no-op — panel already disarmed")
                 self._update_alarm_state()
@@ -502,7 +502,7 @@ class VerisureAlarmPanel(  # type: ignore[reportIncompatibleVariableOverride]
                 self.async_write_ha_state()
                 return
             else:
-                _LOGGER.info("Disarmed successfully")
+                _LOGGER.info("Disarmed successfully (proto=%s)", result.protom_response)
                 self._expire_force_context()
 
         # Success OR OperationTimeoutError — refresh to confirm / resolve.
@@ -534,7 +534,7 @@ class VerisureAlarmPanel(  # type: ignore[reportIncompatibleVariableOverride]
 
             started_at = time.monotonic()
             try:
-                await self.coordinator.async_arm(
+                result = await self.coordinator.async_arm(
                     ctx.target,
                     force_arming_remote_id=ctx.reference_id,
                     suid=ctx.suid,
@@ -619,7 +619,11 @@ class VerisureAlarmPanel(  # type: ignore[reportIncompatibleVariableOverride]
                     started_at=started_at,
                     result="success",
                 )
-                _LOGGER.info("Force-armed successfully, bypassed: %s", zones)
+                _LOGGER.info(
+                    "Force-armed successfully (proto=%s), bypassed: %s",
+                    result.protom_response,
+                    zones,
+                )
                 self._expire_force_context()
 
         # Success OR OperationTimeoutError — refresh to confirm / resolve.

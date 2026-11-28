@@ -31,10 +31,13 @@ from verisure_italy.models import (
     SUPPORTED_PANELS,
     AlarmPartition,
     AlarmState,
+    ArmResult,
+    DisarmResult,
     Installation,
     InteriorMode,
     PanelFamily,
     PerimeterMode,
+    ProtoCode,
 )
 
 # Canonical default alarm_partitions per family (v0.9.4 partition-aware gate).
@@ -544,6 +547,64 @@ class TestHandleCoordinatorUpdateClearsStaleForceContext:
         assert coordinator.force_context is ctx
 
 
+def _operation_answer(proto: ProtoCode) -> dict[str, str | None]:
+    """A completed arm/disarm status poll, as the client returns it."""
+    return {
+        "res": "OK",
+        "msg": "processed",
+        "numinst": "1234567",
+        "protomResponse": proto.value,
+        "protomResponseDate": "2026-11-28T16:57:55Z",
+        "requestId": "",
+        "error": None,
+    }
+
+
+class TestSuccessLogsProto:
+    """The panel's answer is logged at INFO, so an incident is readable without DEBUG."""
+
+    def _info_messages(self, caplog) -> list[str]:
+        return [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
+
+    async def test_arm_logs_proto(self, caplog):
+        entity, coordinator = _wire_mutation_entity("SDVECU")
+        answer = ProtoCode.PARTIAL_PERIMETER
+        coordinator.async_arm = AsyncMock(
+            return_value=ArmResult.model_validate(_operation_answer(answer)),
+        )
+
+        with caplog.at_level(
+            logging.INFO,
+            logger="custom_components.verisure_italy.alarm_control_panel",
+        ):
+            await entity.async_alarm_arm_home()
+
+        assert any(
+            "successfully" in m and f"proto={answer.value}" in m
+            for m in self._info_messages(caplog)
+        )
+
+    async def test_disarm_logs_proto(self, caplog):
+        entity, coordinator = _wire_mutation_entity("SDVECU")
+        entity._attr_alarm_state = AlarmControlPanelState.ARMED_AWAY  # type: ignore[attr-defined]
+        # 17:57 incident: a "successful" disarm whose answer was not D.
+        answer = ProtoCode.TOTAL
+        coordinator.async_disarm = AsyncMock(
+            return_value=DisarmResult.model_validate(_operation_answer(answer)),
+        )
+
+        with caplog.at_level(
+            logging.INFO,
+            logger="custom_components.verisure_italy.alarm_control_panel",
+        ):
+            await entity.async_alarm_disarm()
+
+        assert any(
+            "Disarmed successfully" in m and f"proto={answer.value}" in m
+            for m in self._info_messages(caplog)
+        )
+
+
 class TestFailSecureOnTimeout:
     """M6 — OperationTimeoutError sets UNKNOWN, refreshes to resolve.
 
@@ -652,6 +713,25 @@ class TestForceArmAudit:
                 payload = r.message.split("FORCE_ARM_AUDIT ", 1)[1]
                 return json.loads(payload)
         return None
+
+    async def test_success_logs_proto(self, caplog):
+        entity, coordinator, _ctx = self._wire()
+        answer = ProtoCode.PARTIAL_PERIMETER
+        coordinator.async_arm = AsyncMock(
+            return_value=ArmResult.model_validate(_operation_answer(answer)),
+        )
+
+        with caplog.at_level(
+            logging.INFO,
+            logger="custom_components.verisure_italy.alarm_control_panel",
+        ):
+            await entity.async_force_arm()
+
+        assert any(
+            "Force-armed successfully" in r.getMessage()
+            and f"proto={answer.value}" in r.getMessage()
+            for r in caplog.records
+        )
 
     async def test_success_audit(self, caplog):
         entity, coordinator, _ctx = self._wire()
