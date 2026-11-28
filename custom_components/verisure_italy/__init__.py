@@ -30,7 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 
 type VerisureConfigEntry = ConfigEntry[VerisureCoordinator]
 
-PLATFORMS = ["alarm_control_panel", "button", "camera"]
+PLATFORMS = ["alarm_control_panel", "binary_sensor", "button", "camera"]
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

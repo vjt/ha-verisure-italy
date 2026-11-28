@@ -59,6 +59,7 @@ def _bare_coordinator() -> VerisureCoordinator:
     coord.client.observed_proto = MagicMock(return_value=None)
     coord._pending_disarm = None
     coord._disarm_recheck_unsub = None
+    coord.panel_problem = None
     coord._cameras_discovered = True  # skip camera discovery branch
     coord._services_discovered = True  # skip xSSrv discovery branch
     coord.active_services = frozenset()  # type: ignore[attr-defined]
