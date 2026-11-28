@@ -41,6 +41,10 @@ The Verisure API is undocumented. Everything here was discovered by:
 - [`phantom-disarm.md`](phantom-disarm.md) — `xSStatus` briefly
   reports "D" while the panel stays armed; raw captures vs a real
   disarm, and the timestampUpdate-based confirmation (v0.11.0)
+- [`panel-unresponsive.md`](panel-unresponsive.md) — the panel stops
+  answering while `xSStatus` keeps serving its last record; the 20:32
+  `error_no_response_to_request` sequence and the panel unresponsive
+  binary sensor built on it
 
 Automation: [`scripts/dissect-web-bundle.sh`](../../scripts/dissect-web-bundle.sh)
 auto-detects the latest web bundle, downloads it, and regenerates the
