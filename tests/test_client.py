@@ -17,6 +17,7 @@ from aioresponses import aioresponses
 
 from verisure_italy.client import _LOGIN_BACKOFF, API_URL, VerisureClient, _sanitize_response
 from verisure_italy.exceptions import (
+    NO_RESPONSE_TO_REQUEST_MSG,
     APIConnectionError,
     APIResponseError,
     ArmingExceptionError,
@@ -1165,8 +1166,25 @@ class TestArm:
 
         mock_api.post(API_URL, body=_arm_panel_rejected())
 
-        with pytest.raises(OperationFailedError, match="Panel busy"):
+        with pytest.raises(OperationFailedError, match="Panel busy") as exc_info:
             await client.arm(INSTALLATION, target)
+        assert exc_info.value.response_msg == "Panel busy"
+        assert exc_info.value.no_response is False
+
+    async def test_no_response_with_panel_error_carries_msg(self, mock_api, client):
+        """ERROR with an error object: the msg survives on the exception."""
+        _authenticate(client)
+        target = AlarmState(interior=InteriorMode.TOTAL, perimeter=PerimeterMode.ON)
+        body = json.loads(_arm_status_with_error(error_type="BLOCKING", allow_forcing=False))
+        body["data"]["xSArmStatus"]["msg"] = NO_RESPONSE_TO_REQUEST_MSG
+
+        mock_api.post(API_URL, body=_arm_panel_response())
+        mock_api.post(API_URL, body=json.dumps(body))
+
+        with pytest.raises(OperationFailedError) as exc_info:
+            await client.arm(INSTALLATION, target)
+        assert exc_info.value.response_msg == NO_RESPONSE_TO_REQUEST_MSG
+        assert exc_info.value.no_response is True
 
     async def test_updates_last_proto(self, mock_api, client):
         _authenticate(client)
@@ -1215,8 +1233,10 @@ class TestDisarm:
 
         mock_api.post(API_URL, body=_disarm_panel_rejected())
 
-        with pytest.raises(OperationFailedError, match="Panel not responding"):
+        with pytest.raises(OperationFailedError, match="Panel not responding") as exc_info:
             await client.disarm(INSTALLATION)
+        assert exc_info.value.response_msg == "Panel not responding"
+        assert exc_info.value.no_response is False
 
     async def test_panel_error_during_poll(self, mock_api, client):
         """Panel accepts request but returns ERROR during poll (e.g. no permission)."""
@@ -1243,8 +1263,10 @@ class TestDisarm:
             ),
         )
 
-        with pytest.raises(OperationFailedError, match="Panel rejected operation"):
+        with pytest.raises(OperationFailedError, match="Panel rejected operation") as exc_info:
             await client.disarm(INSTALLATION)
+        assert exc_info.value.response_msg == NO_RESPONSE_TO_REQUEST_MSG
+        assert exc_info.value.no_response is True
 
     async def test_updates_last_proto(self, mock_api, client):
         _authenticate(client)

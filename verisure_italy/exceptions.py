@@ -112,12 +112,20 @@ class OperationTimeoutError(VerisureError):
     """
 
 
+# `msg` of an arm/disarm status poll when the cloud gave up waiting for
+# the panel to answer the request (docs/findings/panel-unresponsive.md).
+# Also reported for a disarm without permission (docs/findings/verisure-api.md).
+NO_RESPONSE_TO_REQUEST_MSG = "alarm-manager.error_no_response_to_request"
+
+
 class OperationFailedError(VerisureError):
     """Arm/disarm operation was rejected by the panel.
 
     Attributes:
         error_code: panel error code if available.
         error_type: panel error type if available.
+        response_msg: the API response's `msg` field verbatim, None if
+            the response carried none.
     """
 
     def __init__(
@@ -125,10 +133,17 @@ class OperationFailedError(VerisureError):
         message: str,
         error_code: str | None,
         error_type: str | None,
+        response_msg: str | None,
     ) -> None:
         super().__init__(message)
         self.error_code = error_code
         self.error_type = error_type
+        self.response_msg = response_msg
+
+    @property
+    def no_response(self) -> bool:
+        """True when the cloud reports the panel never answered the request."""
+        return self.response_msg == NO_RESPONSE_TO_REQUEST_MSG
 
 
 class UnsupportedPanelError(VerisureError):
