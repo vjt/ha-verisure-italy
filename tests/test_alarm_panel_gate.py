@@ -554,7 +554,7 @@ def _operation_answer(proto: ProtoCode) -> dict[str, str | None]:
         "msg": "processed",
         "numinst": "1234567",
         "protomResponse": proto.value,
-        "protomResponseDate": "2026-11-28T16:57:55Z",
+        "protomResponseDate": "2026-01-01T12:00:00Z",
         "requestId": "",
         "error": None,
     }
@@ -587,7 +587,7 @@ class TestSuccessLogsProto:
     async def test_disarm_logs_proto(self, caplog):
         entity, coordinator = _wire_mutation_entity("SDVECU")
         entity._attr_alarm_state = AlarmControlPanelState.ARMED_AWAY  # type: ignore[attr-defined]
-        # 17:57 incident: a "successful" disarm whose answer was not D.
+        # docs/findings/panel-unresponsive.md: a "successful" disarm answered T.
         answer = ProtoCode.TOTAL
         coordinator.async_disarm = AsyncMock(
             return_value=DisarmResult.model_validate(_operation_answer(answer)),

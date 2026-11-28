@@ -8,10 +8,12 @@ import io
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
+from enum import StrEnum
+from functools import partial
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable
+    from collections.abc import AsyncGenerator, Awaitable, Callable
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
@@ -20,6 +22,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 
 from verisure_italy import (
@@ -51,6 +54,7 @@ from verisure_italy.exceptions import (
 )
 from verisure_italy.models import (
     PROTO_TO_STATE,
+    STATE_TO_PROTO,
     AlarmPartition,
     StatusException,
     ZoneException,
@@ -130,6 +134,44 @@ class PendingDisarm(BaseModel):
 
     timestamp_update: AwareDatetime
     first_seen: float  # event-loop clock, seconds
+
+
+class PanelProblemReason(StrEnum):
+    """Why the panel is considered unresponsive."""
+
+    # The cloud answered alarm-manager.error_no_response_to_request.
+    NO_RESPONSE = "no_response"
+    # Our status polling gave up before the operation completed.
+    TIMEOUT = "timeout"
+    # The operation reported success with a protomResponse other than
+    # the target state (docs/findings/panel-unresponsive.md).
+    STATE_MISMATCH = "state_mismatch"
+
+
+class PanelOperation(StrEnum):
+    """The command whose outcome raised a panel problem."""
+
+    ARM = "arm"
+    DISARM = "disarm"
+    FORCE_ARM = "force_arm"
+
+
+class PanelProblem(BaseModel):
+    """Evidence that the panel stopped answering the cloud.
+
+    Taken only from the answers to arm/disarm commands the integration
+    sends anyway: no extra API call, and never xSCheckAlarm, which pings
+    the panel and writes an entry in the user's Verisure timeline.
+    See docs/findings/panel-unresponsive.md.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    reason: PanelProblemReason
+    since: AwareDatetime  # wall clock when the outcome came back
+    operation: PanelOperation
+    expected: ProtoCode  # proto code of the requested target state
+    got: str | None  # protomResponse as sent; None when the panel sent none
 
 
 class ForceArmContext(BaseModel):
@@ -245,6 +287,13 @@ class VerisureCoordinator(DataUpdateCoordinator[VerisureStatusData]):
         self._disarm_recheck_unsub: Callable[[], None] | None = None
         self._clock: Callable[[], float] = hass.loop.time
 
+        # Panel health. Set when an arm/disarm gets no answer from the
+        # panel, or the wrong one; cleared by an operation answered with
+        # its target state, or by an xSStatus timestampUpdate newer than
+        # the problem. Rendered by the "panel unresponsive" binary sensor.
+        self.panel_problem: PanelProblem | None = None
+        self._utcnow: Callable[[], datetime] = dt_util.utcnow
+
         # Set by VerisureAlarmPanel.__init__ — used by force-arm buttons
         self.alarm_entity: ForceArmable | None = None
 
@@ -308,37 +357,135 @@ class VerisureCoordinator(DataUpdateCoordinator[VerisureStatusData]):
 
         Returns the panel's answer. Raises ArmingExceptionError,
         OperationFailedError, OperationTimeoutError, or VerisureError
-        through to the caller.
+        through to the caller. The outcome updates `panel_problem`.
         """
-        try:
-            return await self.client.arm(
+        operation = (
+            PanelOperation.ARM if force_arming_remote_id is None else PanelOperation.FORCE_ARM
+        )
+        return await self._run_operation(
+            operation,
+            STATE_TO_PROTO[target],
+            partial(
+                self.client.arm,
                 self.installation,
                 target,
                 force_arming_remote_id=force_arming_remote_id,
                 suid=suid,
-            )
-        except SessionExpiredError:
-            _LOGGER.info("Session expired during arm — re-authenticating")
-            await self.client.login()
-            return await self.client.arm(
-                self.installation,
-                target,
-                force_arming_remote_id=force_arming_remote_id,
-                suid=suid,
-            )
+            ),
+        )
 
     async def async_disarm(self) -> DisarmResult:
         """Disarm the alarm with one retry on session expiry.
 
         Returns the panel's answer. Raises OperationFailedError,
         OperationTimeoutError, or VerisureError through to the caller.
+        The outcome updates `panel_problem`.
+        """
+        return await self._run_operation(
+            PanelOperation.DISARM,
+            ProtoCode.DISARMED,
+            partial(self.client.disarm, self.installation),
+        )
+
+    async def _run_operation[R: (ArmResult, DisarmResult)](
+        self,
+        operation: PanelOperation,
+        expected: ProtoCode,
+        call: Callable[[], Awaitable[R]],
+    ) -> R:
+        """Send an arm/disarm, re-logging in once on session expiry.
+
+        Returns the panel's answer or raises what the client raised.
+        A timeout or a no-response refusal flags the panel unresponsive;
+        an answer other than `expected` flags a state mismatch; the
+        expected answer clears any flag. Every other error leaves it as
+        it was: a panel that refuses a command is still answering.
         """
         try:
-            return await self.client.disarm(self.installation)
-        except SessionExpiredError:
-            _LOGGER.info("Session expired during disarm — re-authenticating")
-            await self.client.login()
-            return await self.client.disarm(self.installation)
+            try:
+                result = await call()
+            except SessionExpiredError:
+                _LOGGER.info("Session expired during %s — re-authenticating", operation)
+                await self.client.login()
+                result = await call()
+        except OperationTimeoutError:
+            self._flag_panel_problem(PanelProblemReason.TIMEOUT, operation, expected, None)
+            raise
+        except OperationFailedError as err:
+            if err.no_response:
+                self._flag_panel_problem(PanelProblemReason.NO_RESPONSE, operation, expected, None)
+            raise
+
+        got = result.protom_response
+        if got != expected.value:
+            self._flag_panel_problem(PanelProblemReason.STATE_MISMATCH, operation, expected, got)
+        elif self._clear_panel_problem(f"{operation} answered {got}"):
+            self.async_update_listeners()
+        return result
+
+    def _flag_panel_problem(
+        self,
+        reason: PanelProblemReason,
+        operation: PanelOperation,
+        expected: ProtoCode,
+        got: str | None,
+    ) -> None:
+        """Record that the panel did not answer `operation` as asked; notify listeners."""
+        problem = PanelProblem(
+            reason=reason,
+            since=self._utcnow(),
+            operation=operation,
+            expected=expected,
+            got=got,
+        )
+        _LOGGER.warning(
+            "Panel unresponsive: %s %s (expected %s, got %s)",
+            operation,
+            reason,
+            expected.value,
+            got,
+        )
+        self.panel_problem = problem
+        self.async_update_listeners()
+
+    def _clear_panel_problem(self, why: str) -> bool:
+        """Drop the panel problem. Returns whether there was one to drop."""
+        problem = self.panel_problem
+        if problem is None:
+            return False
+        _LOGGER.info(
+            "Panel answering again (%s): clearing %s since %s",
+            why,
+            problem.reason,
+            problem.since.isoformat(),
+        )
+        self.panel_problem = None
+        return True
+
+    def restore_panel_problem(self, problem: PanelProblem) -> None:
+        """Carry a panel problem over a restart unless xSStatus moved on since.
+
+        Called by the binary sensor with its restored state, after the
+        first refresh. A problem seen live in this run is newer and wins.
+        """
+        if self.panel_problem is not None:
+            return
+        if self.data.timestamp > problem.since:
+            _LOGGER.info(
+                "Panel problem from before restart (%s since %s) dropped: "
+                "xSStatus recorded %s since",
+                problem.reason,
+                problem.since.isoformat(),
+                self.data.timestamp.isoformat(),
+            )
+            return
+        _LOGGER.warning(
+            "Panel unresponsive since %s (%s %s, restored)",
+            problem.since.isoformat(),
+            problem.operation,
+            problem.reason,
+        )
+        self.panel_problem = problem
 
     async def _async_update_data(self) -> VerisureStatusData:
         """Poll xSStatus for current alarm state."""
@@ -450,6 +597,12 @@ class VerisureCoordinator(DataUpdateCoordinator[VerisureStatusData]):
             assert self.data is not None
             return self.data
         alarm_state = PROTO_TO_STATE[proto]
+
+        # A record newer than the problem means the panel reported to the
+        # cloud after we saw it silent. Listeners hear it with this data.
+        problem = self.panel_problem
+        if problem is not None and status.timestamp_update > problem.since:
+            self._clear_panel_problem(f"xSStatus recorded {status.timestamp_update.isoformat()}")
 
         # Keep the client's currentStatus in sync with passive polls,
         # so the first arm/disarm after startup sends the real proto code.

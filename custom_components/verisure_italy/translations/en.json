@@ -98,5 +98,39 @@
         }
       }
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "panel_unresponsive": {
+        "name": "Panel unresponsive",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "no_response": "No response to request",
+              "timeout": "Operation timed out",
+              "state_mismatch": "Answered with another state"
+            }
+          },
+          "since": {
+            "name": "Since"
+          },
+          "operation": {
+            "name": "Operation",
+            "state": {
+              "arm": "Arm",
+              "disarm": "Disarm",
+              "force_arm": "Force arm"
+            }
+          },
+          "expected": {
+            "name": "Expected state"
+          },
+          "got": {
+            "name": "Panel answer"
+          }
+        }
+      }
+    }
   }
 }

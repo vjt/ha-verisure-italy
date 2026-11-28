@@ -8,6 +8,7 @@
 custom_components/verisure_italy/
 ├── __init__.py           # Entry point, service registration
 ├── alarm_control_panel.py # Alarm entity + force-arm logic
+├── binary_sensor.py      # Panel unresponsive sensor (problem)
 ├── button.py             # Capture + force-arm button entities
 ├── camera.py             # Camera entities (on-demand capture)
 ├── config_flow.py        # Config + options + reconfigure flows

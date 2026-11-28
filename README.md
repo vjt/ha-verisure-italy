@@ -35,6 +35,7 @@ replaces the Verisure mobile app for alarm control and camera monitoring.
 - **Cameras** — auto-discovered, parallel on-demand capture with per-camera and capture-all buttons
 - **Auto-managed dashboard** — Lovelace dashboard auto-populated with alarm panel, camera grid, and capture buttons
 - **Passive polling** via xSStatus — no panel ping, no timeline spam
+- **Panel unresponsive sensor** — a problem binary sensor that turns on when an arm or disarm goes unanswered by the panel, read from the answers the integration already gets: no extra calls, no timeline entries
 - **Configurable** — poll interval, operation timeout, poll delay and disarm confirmation delay tunable from the UI
 - **Config flow** with 2FA/OTP support
 
@@ -111,6 +112,7 @@ is unloaded.
 | Entity | Example ID |
 |---|---|
 | Alarm panel | `alarm_control_panel.verisure_alarm` |
+| Panel unresponsive | `binary_sensor.verisure_panel_unresponsive` |
 | Camera | `camera.verisure_fotocucina` |
 | Capture button | `button.verisure_fotocucina_capture` |
 | Capture all | `button.verisure_capture_all_cameras` |
