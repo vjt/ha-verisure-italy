@@ -1097,6 +1097,7 @@ class VerisureClient:
                     f"Arm rejected: {arm_resp.msg}",
                     error_code=None,
                     error_type=None,
+                    response_msg=arm_resp.msg,
                 )
 
             poll_fn = partial(
@@ -1199,6 +1200,7 @@ class VerisureClient:
                 f"Arm rejected: {arm_result.msg}",
                 error_code=arm_result.error.code,
                 error_type=arm_result.error.type,
+                response_msg=arm_result.msg,
             )
 
         # Return as OperationResult for the generic poll machinery
@@ -1326,6 +1328,7 @@ class VerisureClient:
                     f"Disarm rejected: {disarm_resp.msg}",
                     error_code=None,
                     error_type=None,
+                    response_msg=disarm_resp.msg,
                 )
 
             poll_fn = partial(
@@ -1399,6 +1402,7 @@ class VerisureClient:
                 f"Disarm rejected: {disarm_result.msg}",
                 error_code=disarm_result.error.code,
                 error_type=disarm_result.error.type,
+                response_msg=disarm_result.msg,
             )
 
         return OperationResult(
@@ -1506,6 +1510,7 @@ class VerisureClient:
                 f"Image request rejected: {result.msg}",
                 error_code=None,
                 error_type=None,
+                response_msg=result.msg,
             )
         return result.reference_id
 
@@ -1537,6 +1542,7 @@ class VerisureClient:
                 f"Image capture error: {result.msg}",
                 error_code=None,
                 error_type=None,
+                response_msg=result.msg,
             )
 
         msg = result.msg or ""
@@ -1692,6 +1698,7 @@ class VerisureClient:
                             f"Panel rejected operation: {result.msg}",
                             error_code=None,
                             error_type=None,
+                            response_msg=result.msg,
                         )
                     if result.protom_response is not None:
                         self._update_last_proto(result.protom_response, source="poll")

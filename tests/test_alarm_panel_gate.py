@@ -576,6 +576,7 @@ class TestFailSecureOnTimeout:
                 "rejected",
                 error_code=None,
                 error_type=None,
+                response_msg=None,
             ),
         )
 
@@ -698,6 +699,7 @@ class TestForceArmAudit:
                 "rejected",
                 error_code="106",
                 error_type=None,
+                response_msg=None,
             ),
         )
 

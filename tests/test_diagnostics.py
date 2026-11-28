@@ -438,6 +438,7 @@ def test_failure_report_has_begin_and_end_markers() -> None:
             "panel rejected",
             error_code="alarm-manager.timeout",
             error_type="BLOCKING",
+            response_msg=None,
         ),
     )
     assert "=== VERISURE ARM FAILURE BEGIN ===" in report
@@ -452,7 +453,7 @@ def test_failure_report_disarm_marker() -> None:
         active_services=frozenset({ServiceRequest.DARM, ServiceRequest.PERI}),
         current_proto="A",
         alarm_partitions=(),
-        error=OperationFailedError("boom", error_code=None, error_type=None),
+        error=OperationFailedError("boom", error_code=None, error_type=None, response_msg=None),
     )
     assert "=== VERISURE DISARM FAILURE BEGIN ===" in report
     assert "=== VERISURE DISARM FAILURE END ===" in report
@@ -472,7 +473,9 @@ def test_failure_report_contains_required_fields() -> None:
         ),
         current_proto="D",
         alarm_partitions=(),
-        error=OperationFailedError("timeout", error_code="AM.42", error_type="BLOCKING"),
+        error=OperationFailedError(
+            "timeout", error_code="AM.42", error_type="BLOCKING", response_msg=None
+        ),
     )
     # required keys
     for key in (
@@ -502,7 +505,7 @@ def test_failure_report_redacts_pii() -> None:
         active_services=frozenset({ServiceRequest.ARM}),
         current_proto="D",
         alarm_partitions=(),
-        error=OperationFailedError("boom", error_code=None, error_type=None),
+        error=OperationFailedError("boom", error_code=None, error_type=None, response_msg=None),
     )
     # Raw numinst MUST NOT leak
     assert "1234567" not in report
@@ -548,7 +551,7 @@ def test_failure_report_handles_unknown_panel_family() -> None:
         active_services=frozenset(),
         current_proto="D",
         alarm_partitions=(),
-        error=OperationFailedError("nope", error_code=None, error_type=None),
+        error=OperationFailedError("nope", error_code=None, error_type=None, response_msg=None),
     )
     assert "family: UNKNOWN" in report
 
@@ -568,7 +571,7 @@ def test_failure_report_active_services_are_sorted() -> None:
         ),
         current_proto="D",
         alarm_partitions=(),
-        error=OperationFailedError("x", error_code=None, error_type=None),
+        error=OperationFailedError("x", error_code=None, error_type=None, response_msg=None),
     )
     # Alphabetical: ARM, DARM, PERI
     assert "active_services: [ARM, DARM, PERI]" in report
@@ -602,7 +605,7 @@ def test_failure_report_includes_alarm_partitions_line() -> None:
         active_services=frozenset({ServiceRequest.ARM}),
         current_proto="D",
         alarm_partitions=partitions,
-        error=OperationFailedError("boom", error_code=None, error_type=None),
+        error=OperationFailedError("boom", error_code=None, error_type=None, response_msg=None),
     )
     assert "alarm_partitions:" in report
     assert "01:E[A,B]/L[D]" in report
@@ -619,7 +622,7 @@ def test_failure_report_empty_partitions_renders_cleanly() -> None:
         active_services=frozenset(),
         current_proto="A",
         alarm_partitions=(),
-        error=OperationFailedError("timeout", error_code=None, error_type=None),
+        error=OperationFailedError("timeout", error_code=None, error_type=None, response_msg=None),
     )
     assert "alarm_partitions: []" in report
 
@@ -641,7 +644,9 @@ def test_failure_report_renders_asymmetric_partition() -> None:
         active_services=frozenset({ServiceRequest.DARM}),
         current_proto="E",
         alarm_partitions=partitions,
-        error=OperationFailedError("rejected", error_code=None, error_type=None),
+        error=OperationFailedError(
+            "rejected", error_code=None, error_type=None, response_msg=None
+        ),
     )
     assert "02:E[01]/L[]" in report
 
