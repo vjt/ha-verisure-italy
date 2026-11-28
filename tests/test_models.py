@@ -1,5 +1,7 @@
 """Tests for the Verisure alarm state model and API response parsing."""
 
+from datetime import UTC, datetime
+
 import pytest
 from pydantic import ValidationError
 
@@ -196,6 +198,28 @@ class TestGeneralStatusExceptions:
         raw = {"status": "D", "timestampUpdate": "1775162828538", "exceptions": []}
         result = GeneralStatus.model_validate(raw)
         assert result.exceptions == []
+
+
+class TestGeneralStatusTimestamp:
+    """timestampUpdate arrives as epoch milliseconds and is parsed at the boundary."""
+
+    def test_epoch_ms_parsed_as_utc(self) -> None:
+        raw = '{"status": "A", "timestampUpdate": "1792264033514"}'
+        result = GeneralStatus.model_validate_json(raw)
+        assert result.timestamp_update == datetime(2026, 10, 17, 19, 7, 13, 514000, tzinfo=UTC)
+
+    def test_ordering_follows_the_wire_value(self) -> None:
+        older = GeneralStatus.model_validate({"status": "D", "timestampUpdate": "1792264029172"})
+        newer = GeneralStatus.model_validate({"status": "A", "timestampUpdate": "1792264033514"})
+        assert newer.timestamp_update > older.timestamp_update
+
+    def test_timestamp_without_timezone_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            GeneralStatus.model_validate({"status": "D", "timestampUpdate": "2026-04-02T10:30:00"})
+
+    def test_missing_timestamp_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            GeneralStatus.model_validate({"status": "D"})
 
 
 class TestPanelFamilies:

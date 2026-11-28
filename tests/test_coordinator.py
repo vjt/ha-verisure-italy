@@ -9,6 +9,7 @@ ARMING/DISARMING transition state.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -39,7 +40,7 @@ def _make_data() -> VerisureStatusData:
             perimeter=PerimeterMode.OFF,
         ),
         proto_code=ProtoCode.DISARMED,
-        timestamp="2026-01-01T00:00:00",
+        timestamp=datetime(2026, 1, 1, tzinfo=UTC),
         exceptions=[],
     )
 
@@ -112,7 +113,7 @@ class TestPollShortCircuit:
         coord = _bare_coordinator()
         status = MagicMock()
         status.status = "D"
-        status.timestamp_update = "2026-01-01T00:00:00"
+        status.timestamp_update = datetime(2026, 1, 1, tzinfo=UTC)
         status.exceptions = None
         coord.client.get_general_status = AsyncMock(return_value=status)
         coord.client.set_last_proto = MagicMock()

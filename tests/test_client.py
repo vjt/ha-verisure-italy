@@ -338,7 +338,7 @@ def _general_status(status: str = "A") -> str:
             "data": {
                 "xSStatus": {
                     "status": status,
-                    "timestampUpdate": "2026-04-02T10:30:00",
+                    "timestampUpdate": "1775125800000",
                 }
             }
         }
@@ -961,7 +961,7 @@ class TestDebugLogRedaction:
 
         assert INSTALLATION.number not in caplog.text
         assert '"status": "D"' in caplog.text
-        assert '"timestampUpdate": "2026-04-02T10:30:00"' in caplog.text
+        assert '"timestampUpdate": "1775125800000"' in caplog.text
 
     async def test_services_hides_installation_identity(self, mock_api, client, caplog):
         """xSSrv installation alias (address), SIM and instIbs never logged."""
@@ -1095,7 +1095,7 @@ class TestGetGeneralStatus:
         status = await client.get_general_status(INSTALLATION)
 
         assert status.status == "B"
-        assert status.timestamp_update == "2026-04-02T10:30:00"
+        assert status.timestamp_update == datetime(2026, 4, 2, 10, 30, tzinfo=UTC)
 
     async def test_exception_with_null_fields_does_not_fail_poll(self, mock_api, client):
         """Issue #12: xSStatus may list exceptions with null deviceType/alias.

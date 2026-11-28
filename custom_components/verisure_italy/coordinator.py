@@ -20,7 +20,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 
 from verisure_italy import (
     AlarmState,
@@ -111,7 +111,7 @@ class VerisureStatusData(BaseModel):
 
     alarm_state: AlarmState
     proto_code: ProtoCode
-    timestamp: str
+    timestamp: AwareDatetime  # xSStatus timestampUpdate
     exceptions: list[StatusException]
 
 
@@ -126,7 +126,7 @@ class PendingDisarm(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    timestamp_update: str
+    timestamp_update: AwareDatetime
     first_seen: float  # event-loop clock, seconds
 
 
@@ -459,7 +459,7 @@ class VerisureCoordinator(DataUpdateCoordinator[VerisureStatusData]):
             exceptions=status.exceptions or [],
         )
 
-    def _may_publish(self, proto: ProtoCode, timestamp_update: str) -> bool:
+    def _may_publish(self, proto: ProtoCode, timestamp_update: datetime) -> bool:
         """Decide whether a polled proto code may be published now.
 
         Returns False while an externally-sourced "D" awaits

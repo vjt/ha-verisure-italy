@@ -166,7 +166,7 @@ async def run_probe(client: VerisureClient, installation: Installation) -> Probe
         "devices": device_entries,
         "alarm_state": {
             "status": status.status,
-            "timestampUpdate": status.timestamp_update,
+            "timestampUpdate": status.timestamp_update.isoformat(),
             "exceptions": exception_entries,
         },
     }

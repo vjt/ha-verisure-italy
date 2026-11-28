@@ -151,7 +151,7 @@ def _status_body() -> str:
             "data": {
                 "xSStatus": {
                     "status": "0",
-                    "timestampUpdate": "2026-04-20T12:00:00",
+                    "timestampUpdate": "1776686400000",
                     "exceptions": None,
                 }
             }
