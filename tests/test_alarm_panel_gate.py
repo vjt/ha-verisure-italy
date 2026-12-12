@@ -28,6 +28,7 @@ from verisure_italy.exceptions import (
 )
 from verisure_italy.models import (
     PANEL_FAMILIES,
+    PROTO_TO_STATE,
     SUPPORTED_PANELS,
     AlarmPartition,
     AlarmState,
@@ -1026,3 +1027,83 @@ class TestUpdateAlarmStateByFamily:
         )
         with pytest.raises(KeyError):
             entity._update_alarm_state()
+
+
+class TestPerimeterControl:
+    """Perimeter-alone control (switch backend): only D <-> E is driven."""
+
+    def _entity(self, proto: ProtoCode, panel: str = "SDVECU"):
+        entity, coordinator = _wire_mutation_entity(panel)
+        coordinator.data.alarm_state = PROTO_TO_STATE[proto]
+        entity._attr_alarm_state = _STATE_MAP[PanelFamily.PERI_CAPABLE][  # type: ignore[attr-defined]
+            PROTO_TO_STATE[proto]
+        ]
+        return entity, coordinator
+
+    async def test_arm_from_disarmed_sends_perimeter_only_target(self):
+        entity, coordinator = self._entity(ProtoCode.DISARMED)
+        coordinator.async_arm = AsyncMock(return_value=MagicMock(protom_response="E"))
+
+        await entity.async_perimeter_arm()
+
+        coordinator.async_arm.assert_awaited_once_with(PROTO_TO_STATE[ProtoCode.PERIMETER_ONLY])
+
+    async def test_arm_when_already_perimeter_only_is_noop(self):
+        entity, coordinator = self._entity(ProtoCode.PERIMETER_ONLY)
+        coordinator.async_arm = AsyncMock()
+
+        await entity.async_perimeter_arm()
+
+        coordinator.async_arm.assert_not_called()
+
+    async def test_disarm_from_perimeter_only_disarms(self):
+        entity, coordinator = self._entity(ProtoCode.PERIMETER_ONLY)
+        coordinator.async_disarm = AsyncMock(return_value=MagicMock(protom_response="D"))
+
+        await entity.async_perimeter_disarm()
+
+        coordinator.async_disarm.assert_awaited_once()
+
+    async def test_disarm_when_already_disarmed_is_noop(self):
+        entity, coordinator = self._entity(ProtoCode.DISARMED)
+        coordinator.async_disarm = AsyncMock()
+
+        await entity.async_perimeter_disarm()
+
+        coordinator.async_disarm.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "proto",
+        [
+            ProtoCode.PARTIAL,
+            ProtoCode.PARTIAL_PERIMETER,
+            ProtoCode.TOTAL,
+            ProtoCode.TOTAL_PERIMETER,
+        ],
+    )
+    async def test_refused_while_interior_armed(self, proto):
+        from homeassistant.exceptions import HomeAssistantError
+
+        entity, coordinator = self._entity(proto)
+        coordinator.async_arm = AsyncMock()
+        coordinator.async_disarm = AsyncMock()
+
+        with pytest.raises(HomeAssistantError):
+            await entity.async_perimeter_arm()
+        with pytest.raises(HomeAssistantError):
+            await entity.async_perimeter_disarm()
+
+        coordinator.async_arm.assert_not_called()
+        coordinator.async_disarm.assert_not_called()
+
+    async def test_refused_without_perimeter_permission(self):
+        from homeassistant.exceptions import HomeAssistantError
+
+        entity, coordinator = self._entity(ProtoCode.DISARMED)
+        coordinator.alarm_partitions = (_PARTITION_PERIMETRAL_EMPTY,)
+        coordinator.async_arm = AsyncMock()
+
+        with pytest.raises(HomeAssistantError):
+            await entity.async_perimeter_arm()
+
+        coordinator.async_arm.assert_not_called()

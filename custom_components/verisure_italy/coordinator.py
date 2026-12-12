@@ -195,6 +195,14 @@ class ForceArmable(Protocol):
     async def async_force_arm_cancel(self) -> None: ...
 
 
+@runtime_checkable
+class AlarmPanelHandle(ForceArmable, Protocol):
+    """Protocol for the alarm entity as seen by the perimeter switch."""
+
+    async def async_perimeter_arm(self) -> None: ...
+    async def async_perimeter_disarm(self) -> None: ...
+
+
 class CameraRefreshable(Protocol):
     """Protocol for camera entities that refresh from coordinator data."""
 
@@ -294,8 +302,9 @@ class VerisureCoordinator(DataUpdateCoordinator[VerisureStatusData]):
         self.panel_problem: PanelProblem | None = None
         self._utcnow: Callable[[], datetime] = dt_util.utcnow
 
-        # Set by VerisureAlarmPanel.__init__ — used by force-arm buttons
-        self.alarm_entity: ForceArmable | None = None
+        # Set by VerisureAlarmPanel.__init__ — used by force-arm buttons and
+        # the perimeter switch
+        self.alarm_entity: AlarmPanelHandle | None = None
 
         # Camera entity references — set by camera.async_setup_entry
         self.camera_entities: list[CameraRefreshable] = []

@@ -103,15 +103,26 @@ is unloaded.
 | Disarmed | `D` | Disarmed | disarm |
 | Partial + Perimeter | `B` | Armed Home | arm_home |
 | Total + Perimeter | `A` | Armed Away | arm_away |
-| Perimeter only | `E` | Armed Custom Bypass | display only |
+| Perimeter only | `E` | Armed Custom Bypass | `Perimeter` switch (see below) |
 | Partial (no peri) | `P` | Armed Custom Bypass | display only |
 | Total (no peri) | `T` | Armed Custom Bypass | display only |
+
+### Perimeter switch
+
+Accounts with perimeter permission (partition `02`) also get a
+`switch.verisure_perimeter`, like the "Perimeter Alarm" section in the
+Verisure app. It arms the perimeter alone (`D` → `E`) and disarms it
+again (`E` → `D`). While the interior is armed the switch shows the
+perimeter state but refuses to change it (error, nothing sent): the
+perimeter-only disarm command is owner-only and falls back to an
+interior disarm for other users, so it is not exposed until verified.
 
 ## Entity IDs
 
 | Entity | Example ID |
 |---|---|
 | Alarm panel | `alarm_control_panel.verisure_alarm` |
+| Perimeter | `switch.verisure_perimeter` |
 | Panel unresponsive | `binary_sensor.verisure_panel_unresponsive` |
 | Camera | `camera.verisure_fotocucina` |
 | Capture button | `button.verisure_fotocucina_capture` |

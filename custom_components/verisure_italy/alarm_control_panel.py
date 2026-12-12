@@ -16,6 +16,7 @@ from homeassistant.components.alarm_control_panel.const import (
     AlarmControlPanelState,
 )
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
@@ -507,6 +508,56 @@ class VerisureAlarmPanel(  # type: ignore[reportIncompatibleVariableOverride]
 
         # Success OR OperationTimeoutError — refresh to confirm / resolve.
         await self.coordinator.async_request_refresh()
+
+    # --- Perimeter axis (driven by the perimeter switch) ---
+
+    _PERIMETER_ONLY = AlarmState(interior=InteriorMode.OFF, perimeter=PerimeterMode.ON)
+
+    def _require_perimeter_control(self, action: str) -> None:
+        """Raise unless this install may switch the perimeter on its own.
+
+        Contract: returns None, or raises HomeAssistantError. Perimeter
+        alone is only driven across the transitions verified live on an
+        SDVECU: disarmed <-> perimeter-only (D <-> E). With the interior
+        armed the wire command and its owner-only variant (DARMPERI falls
+        back to DARM1, which would disarm the INTERIOR for a non-owner)
+        are unverified, so the request is refused, never guessed.
+        """
+        if self._panel_family != PanelFamily.PERI_CAPABLE:
+            raise HomeAssistantError(
+                f"Perimeter {action} refused: no perimeter permission on this install."
+            )
+        interior = self.coordinator.data.alarm_state.interior
+        if interior != InteriorMode.OFF:
+            raise HomeAssistantError(
+                f"Perimeter {action} refused: interior is armed "
+                f"({interior.value}). Switching the perimeter alone while the "
+                f"interior is armed is not supported; disarm first."
+            )
+
+    async def async_perimeter_arm(self) -> None:
+        """Arm the perimeter alone (D -> E). No-op when already perimeter-only."""
+        self._require_perimeter_control("arm")
+        if self.coordinator.data.alarm_state == self._PERIMETER_ONLY:
+            _LOGGER.debug("Perimeter arm ignored — perimeter already armed")
+            return
+        await self._async_arm(
+            self._PERIMETER_ONLY,
+            AlarmControlPanelState.ARMED_CUSTOM_BYPASS,
+            "perimeter_only",
+        )
+
+    async def async_perimeter_disarm(self) -> None:
+        """Disarm the perimeter alone (E -> D). No-op when already disarmed.
+
+        With the interior off, perimeter-only and fully-disarmed are the
+        only two states, so this is the normal full disarm (DARM1DARMPERI).
+        """
+        self._require_perimeter_control("disarm")
+        if self.coordinator.data.alarm_state == _DISARMED:
+            _LOGGER.debug("Perimeter disarm ignored — already disarmed")
+            return
+        await self.async_alarm_disarm()
 
     # --- Force arm ---
 

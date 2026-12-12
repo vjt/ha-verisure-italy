@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- **Perimeter switch**: new `switch` entity (`Perimeter`) mirroring the
+  "Perimeter Alarm" section of the Verisure app. On = perimeter armed
+  (`E`, `B` or `A`). Created only when the user may arm the perimeter
+  (effective family `PERI_CAPABLE`: partition `02` `enterStates` non-empty).
+  It goes through the alarm entity, so the arm lock, audit log, error
+  notifications and panel-health tracking are shared.
+  Supported transitions are the ones verified live on an SDVECU:
+  disarmed -> perimeter only (`PERI1`) and perimeter only -> disarmed
+  (`DARM1DARMPERI`). With the interior armed, turning the switch on or off
+  raises an error and sends nothing: `DARMPERI` is installation-owner
+  only and falls back to `DARM1` (interior disarm) for other users, and
+  `PERI1` over an armed interior has not been verified.
+
 ## 0.13.0 — 2026-11-28 (panel unresponsive sensor)
 
 ### Features
